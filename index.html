@@ -1,0 +1,2282 @@
+<!-- STARE DOWN by Nidhi Tarware -->
+<!--
+  ============================================
+  STARE DOWN — Attention Span Web Game
+  ============================================
+  
+  SUPABASE SETUP:
+  1. Create a Supabase project at https://supabase.com
+  2. Create a table called "scores" with columns:
+     - id: int8 (auto-increment, primary key)
+     - seconds: float8
+     - tier: text
+     - created_at: timestamptz (default: now())
+  3. Enable Row Level Security (RLS) and add policies:
+     - INSERT: allow for anon role
+     - SELECT: allow for anon role
+  4. Replace YOUR_SUPABASE_URL and YOUR_SUPABASE_ANON_KEY below
+  5. Deploy as static site to Vercel
+  LOCAL TEST URL: http://localhost:8000/index.html
+  ============================================
+-->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STARE DOWN — How Long Can You Focus?</title>
+  <meta name="description"
+    content="Your attention span is 8 seconds. A goldfish manages 9. Prove you're different. A brutalist web game that tests your focus in real time.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;700&display=swap"
+    rel="stylesheet">
+
+  <style>
+    /* =================== RESET & BASE =================== */
+    *,
+    *::before,
+    *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #000000;
+      --white: #FFFFFF;
+      --red: #FF2D00;
+      --grey: #888888;
+      --dark-grey: #444444;
+      --panel: #1A1A1A;
+      --neon-cyan: #00F5FF;
+      --electric-green: #8BFF00;
+      --hyper-pink: #FF1CD5;
+      --acid-yellow: #E7FF00;
+      --terminal-green: #53FF78;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'Space Grotesk', sans-serif;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--white);
+      font-family: var(--sans);
+      cursor: default;
+      perspective: 1200px;
+      perspective-origin: 50% 50%;
+    }
+
+    body.game-active {
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: crosshair;
+    }
+
+    /* =================== SCREENS =================== */
+    .screen {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      position: fixed;
+      top: 0;
+      left: 0;
+      overflow: hidden;
+      transform-style: preserve-3d;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* =================== SCREEN 1 — LANDING =================== */
+    #landing {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .landing-label {
+      position: absolute;
+      top: 32px;
+      left: 32px;
+      font-family: var(--mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--grey);
+    }
+
+    .landing-headline {
+      font-family: var(--sans);
+      font-size: clamp(48px, 8vw, 96px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: -2px;
+      line-height: 0.95;
+      text-align: center;
+      color: var(--white);
+    }
+
+    .landing-sub {
+      margin-top: 24px;
+      font-family: var(--mono);
+      font-size: clamp(13px, 1.4vw, 16px);
+      color: var(--grey);
+      text-align: center;
+      max-width: 480px;
+      line-height: 1.5;
+    }
+
+    .btn-brutal {
+      margin-top: 48px;
+      background: transparent;
+      color: var(--hyper-pink);
+      border: 2px solid var(--hyper-pink);
+      border-radius: 0;
+      padding: 12px 40px;
+      min-height: 54px;
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      cursor: crosshair;
+      transition: background 0.08s, color 0.08s;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .btn-brutal:hover {
+      background: var(--hyper-pink);
+      color: #000;
+    }
+
+    .btn-brutal:active {
+      background: var(--grey);
+      color: #000;
+    }
+
+    .btn-brutal:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    .btn-brutal.btn-red {
+      border-color: var(--hyper-pink);
+      color: var(--hyper-pink);
+    }
+
+    .btn-brutal.btn-red:hover {
+      background: var(--hyper-pink);
+      color: #000;
+    }
+
+    .btn-brutal.btn-ghost {
+      margin-top: 16px;
+      border-color: var(--dark-grey);
+      color: var(--grey);
+      font-size: 12px;
+      padding: 8px 24px;
+      min-height: 40px;
+      letter-spacing: 2px;
+    }
+
+    .btn-brutal.btn-ghost:hover {
+      background: var(--dark-grey);
+      color: var(--white);
+    }
+
+    .landing-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .name-input-wrap {
+      margin-top: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .name-input-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--dark-grey);
+    }
+
+    .name-input {
+      background: rgba(0, 245, 255, 0.05);
+      border: 2px solid rgba(0, 245, 255, 0.55);
+      border-radius: 0;
+      padding: 10px 20px;
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--white);
+      text-align: center;
+      width: 280px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .name-input::placeholder {
+      color: rgba(0, 245, 255, 0.45);
+      font-weight: 400;
+    }
+
+    .name-input:focus {
+      border-color: var(--electric-green);
+      background: rgba(0, 245, 255, 0.1);
+      box-shadow: 0 0 0 3px rgba(139, 255, 0, 0.16), 0 0 16px rgba(0, 245, 255, 0.35);
+    }
+
+    .name-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      padding: 24px;
+    }
+
+    .name-modal.visible {
+      display: flex;
+    }
+
+    .name-modal-card {
+      width: min(92vw, 460px);
+      border: 2px solid var(--white);
+      background: rgba(8, 8, 8, 0.96);
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(0, 245, 255, 0.25);
+    }
+
+    .name-modal-title {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--white);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 16px;
+    }
+
+    .name-modal-actions {
+      margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .name-modal-actions .btn-brutal {
+      margin-top: 0;
+      min-width: 0;
+      flex: 1 1 0;
+    }
+
+    .camera-notice {
+      position: absolute;
+      bottom: 40px;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--red);
+    }
+
+    .camera-error {
+      margin-top: 24px;
+      font-family: var(--mono);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--red);
+      font-weight: 700;
+      display: none;
+      text-align: center;
+      max-width: 500px;
+      line-height: 1.5;
+    }
+
+    /* =================== SCREEN 2 — CALIBRATION =================== */
+    #calibration {
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 60px;
+      position: relative;
+    }
+
+    .calib-instruction {
+      font-family: var(--mono);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--white);
+      margin-bottom: 20px;
+      text-align: center;
+      z-index: 10;
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .calib-grid {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .calib-target {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      z-index: 5;
+      pointer-events: none;
+      transition: left 0.5s ease-in-out, top 0.5s ease-in-out, transform 0.2s;
+      will-change: left, top;
+    }
+
+    .calib-target .calib-outer {
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--red);
+      border-radius: 50%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      animation: calibPulse 0.8s ease-in-out infinite;
+    }
+
+    .calib-target .calib-inner {
+      width: 10px;
+      height: 10px;
+      background: var(--red);
+      border-radius: 50%;
+      position: absolute;
+      top: 9px;
+      left: 9px;
+    }
+
+    @keyframes calibPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.4);
+        opacity: 0.6;
+      }
+    }
+
+    .calib-progress {
+      position: absolute;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .calib-pip {
+      width: 8px;
+      height: 8px;
+      border: 1px solid var(--dark-grey);
+      border-radius: 50%;
+    }
+
+    .calib-pip.filled {
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .calib-complete {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+      font-family: var(--mono);
+      font-size: 18px;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      color: var(--white);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+    }
+
+    .calib-complete.visible {
+      display: flex;
+    }
+
+    .calib-ready-note {
+      font-size: 12px;
+      letter-spacing: 2px;
+      color: var(--grey);
+      text-align: center;
+      margin-top: -10px;
+      white-space: nowrap;
+    }
+
+    /* =================== SCREEN 3 — GAME =================== */
+    #game {
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: var(--bg);
+    }
+
+    .game-label {
+      position: absolute;
+      top: 28px;
+      left: 32px;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--dark-grey);
+    }
+
+    .game-timer {
+      position: absolute;
+      top: 24px;
+      right: 32px;
+      font-family: var(--mono);
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--white);
+      letter-spacing: 2px;
+    }
+
+    .focus-dot {
+      width: 24px;
+      height: 24px;
+      background: var(--red);
+      border-radius: 50%;
+      z-index: 10;
+      position: relative;
+      will-change: transform;
+    }
+
+    .focus-dot.pulsing {
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes dotPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.08);
+      }
+    }
+
+    /* Distraction container */
+    .distraction-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* Distraction: Fake Notification */
+    .distraction-notif {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      padding: 12px 18px;
+      max-width: 380px;
+      animation: slideNotif 2s ease forwards;
+      will-change: transform, opacity;
+    }
+
+    .distraction-notif .notif-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      border-radius: 4px;
+    }
+
+    .distraction-notif .notif-text {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--white);
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    @keyframes slideNotif {
+      0% {
+        transform: translateY(-60px);
+        opacity: 0;
+      }
+
+      15% {
+        transform: translateY(0);
+        opacity: 1;
+      }
+
+      75% {
+        transform: translateY(0);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(-60px);
+        opacity: 0;
+      }
+    }
+
+    /* Distraction: Meme */
+    .distraction-meme {
+      position: absolute;
+      width: 280px;
+      height: 200px;
+      background: #000;
+      border: 3px solid var(--white);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 24px;
+    }
+
+    .distraction-meme .meme-text {
+      font-family: 'Impact', 'Arial Black', sans-serif;
+      font-size: 20px;
+      text-transform: uppercase;
+      color: var(--white);
+      text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    /* Distraction: Fake popup */
+    .distraction-popup {
+      position: absolute;
+      background: #000;
+      border: 3px solid var(--red);
+      padding: 28px 32px;
+      text-align: center;
+      min-width: 320px;
+    }
+
+    .distraction-popup .popup-title {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--red);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 12px;
+    }
+
+    .distraction-popup .popup-body {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--white);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+
+    .distraction-popup .popup-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .distraction-popup .popup-btn {
+      background: transparent;
+      border: 1px solid var(--white);
+      color: var(--white);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 8px 18px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /* Distraction: Text provocation */
+    .distraction-text {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 50;
+      animation: provocationFade 0.6s ease forwards;
+      will-change: opacity;
+    }
+
+    .distraction-text span {
+      font-family: var(--mono);
+      font-size: clamp(32px, 5vw, 64px);
+      font-weight: 700;
+      color: var(--white);
+      text-transform: uppercase;
+      letter-spacing: -1px;
+      text-align: center;
+      padding: 0 40px;
+    }
+
+    @keyframes provocationFade {
+      0% {
+        opacity: 0;
+      }
+
+      20% {
+        opacity: 1;
+      }
+
+      80% {
+        opacity: 1;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    /* Distraction: Screen shake */
+    @keyframes screenShake {
+      0% {
+        transform: translate(0, 0);
+      }
+
+      20% {
+        transform: translate(-4px, 2px);
+      }
+
+      40% {
+        transform: translate(4px, -2px);
+      }
+
+      60% {
+        transform: translate(-4px, 4px);
+      }
+
+      80% {
+        transform: translate(4px, -4px);
+      }
+
+      100% {
+        transform: translate(0, 0);
+      }
+    }
+
+    body.shaking {
+      animation: screenShake 0.3s linear;
+    }
+
+    .glitch-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(255, 45, 0, 0.08);
+      pointer-events: none;
+      z-index: 100;
+      display: none;
+    }
+
+    /* =================== SCREEN 4 — GAME OVER =================== */
+    #gameover {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 80px;
+      padding: 40px 80px;
+      position: relative;
+    }
+
+    .go-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .go-label {
+      font-family: var(--mono);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--grey);
+      margin-bottom: 8px;
+    }
+
+    .go-time {
+      font-family: var(--sans);
+      font-size: clamp(80px, 15vw, 160px);
+      font-weight: 700;
+      color: var(--white);
+      line-height: 1;
+      letter-spacing: -4px;
+    }
+
+    .go-unit {
+      font-family: var(--mono);
+      font-size: 18px;
+      text-transform: uppercase;
+      letter-spacing: 6px;
+      color: var(--red);
+      margin-top: 4px;
+      margin-bottom: 24px;
+    }
+
+    .go-tier-badge {
+      border: 2px solid;
+      padding: 12px 28px;
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .go-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+      max-width: 380px;
+    }
+
+    .go-stat {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--grey);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      line-height: 1.6;
+    }
+
+    .go-stat strong {
+      color: var(--white);
+      font-weight: 700;
+    }
+
+    .go-separator {
+      width: 100%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 8px 0;
+    }
+
+    .go-share {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--dark-grey);
+      letter-spacing: 1px;
+    }
+
+    .go-buttons {
+      display: flex;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    /* =================== SCREEN 5 — LEADERBOARD =================== */
+    #leaderboard {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 40px;
+      position: relative;
+    }
+
+    .lb-title {
+      font-family: var(--mono);
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      color: var(--grey);
+      margin-bottom: 32px;
+    }
+
+    .lb-table {
+      border-collapse: collapse;
+      width: 100%;
+      max-width: 700px;
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+
+    .lb-table th {
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-size: 11px;
+      color: var(--grey);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 12px 16px;
+      text-align: left;
+      font-weight: 500;
+    }
+
+    .lb-table td {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 14px 16px;
+      color: var(--white);
+    }
+
+    .lb-table tr.first-place {
+      border-left: 4px solid var(--red);
+    }
+
+    .lb-table tr.first-place td {
+      color: var(--white);
+      font-weight: 700;
+    }
+
+    .lb-back {
+      margin-top: 40px;
+    }
+
+    .lb-empty {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--dark-grey);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-top: 40px;
+    }
+
+    .lb-loading {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--grey);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-top: 40px;
+      animation: loadPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes loadPulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    /* =================== WEBGAZER OVERRIDES =================== */
+    #webgazerVideoContainer,
+    #webgazerVideoFeed,
+    #webgazerFaceOverlay,
+    #webgazerFaceFeedbackBox,
+    #webgazerGazeDot {
+      display: none !important;
+    }
+
+    /* =================== HYPER-SENSORY CYBER-POP OVERRIDES =================== */
+    .screen.active {
+      animation: screenWarpIn 0.6s ease both;
+    }
+
+    .landing-headline {
+      letter-spacing: 2px;
+      background: linear-gradient(120deg, #f5fdff 0%, #a7c4ff 28%, #ffffff 52%, #d9d9d9 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 12px rgba(255, 255, 255, 0.25), 0 0 24px rgba(0, 245, 255, 0.15);
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.15));
+    }
+
+    .btn-brutal {
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.35), 0 0 24px rgba(255, 28, 213, 0.2);
+      backdrop-filter: blur(2px);
+      transform-style: preserve-3d;
+      transform-origin: center;
+    }
+
+    .btn-brutal:hover {
+      transform: translateZ(14px) scale(1.02);
+    }
+
+    .camera-error,
+    .game-label,
+    .game-timer,
+    .go-stat,
+    .go-label {
+      color: var(--terminal-green);
+      text-shadow: 0 0 10px rgba(83, 255, 120, 0.6);
+    }
+
+    .go-time {
+      color: var(--terminal-green);
+      text-shadow: 0 0 12px rgba(83, 255, 120, 0.7), 0 0 26px rgba(83, 255, 120, 0.35);
+    }
+
+    .go-share {
+      color: #36c955;
+    }
+
+    .focus-dot {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(130deg, var(--neon-cyan), var(--electric-green));
+      clip-path: polygon(50% 0%, 61% 34%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 34%);
+      box-shadow: 0 0 20px rgba(0, 245, 255, 0.8), 0 0 34px rgba(139, 255, 0, 0.45);
+      transform: translateZ(40px);
+    }
+
+    .distraction-notif,
+    .distraction-meme,
+    .distraction-popup {
+      box-shadow: 0 0 20px rgba(255, 28, 213, 0.35), 0 0 18px rgba(231, 255, 0, 0.2);
+      transform-style: preserve-3d;
+      animation-timing-function: ease-out;
+    }
+
+    .distraction-notif {
+      background: linear-gradient(145deg, rgba(255, 28, 213, 0.18), rgba(231, 255, 0, 0.12));
+      border: 1px solid rgba(255, 28, 213, 0.5);
+      border-radius: 10px;
+      animation-duration: 1.2s;
+    }
+
+    .distraction-meme {
+      background: linear-gradient(155deg, rgba(255, 28, 213, 0.12), rgba(231, 255, 0, 0.18));
+      border: 2px solid rgba(231, 255, 0, 0.5);
+      transform: translateZ(22px) skew(-4deg);
+    }
+
+    .distraction-popup {
+      border: 2px solid var(--hyper-pink);
+      transform: translateZ(34px);
+    }
+
+    .distraction-popup .popup-title,
+    .distraction-text span {
+      color: var(--acid-yellow);
+      text-shadow: 0 0 12px rgba(231, 255, 0, 0.7), 0 0 20px rgba(255, 28, 213, 0.45);
+    }
+
+    .calib-target {
+      width: 56px;
+      height: 56px;
+      filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.8));
+    }
+
+    .calib-target .calib-ring {
+      width: 56px;
+      height: 56px;
+      border: 2px solid var(--neon-cyan);
+      border-radius: 50%;
+      position: absolute;
+      top: 0;
+      left: 0;
+      animation: calibPulse 0.8s ease-in-out infinite;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.8), inset 0 0 10px rgba(139, 255, 0, 0.5);
+    }
+
+    .calib-target .calib-cross-h,
+    .calib-target .calib-cross-v {
+      position: absolute;
+      background: linear-gradient(90deg, var(--neon-cyan), var(--electric-green));
+      box-shadow: 0 0 10px rgba(0, 245, 255, 0.9);
+    }
+
+    .calib-target .calib-cross-h {
+      width: 56px;
+      height: 2px;
+      top: 27px;
+      left: 0;
+    }
+
+    .calib-target .calib-cross-v {
+      width: 2px;
+      height: 56px;
+      top: 0;
+      left: 27px;
+    }
+
+    .go-lighttrails {
+      width: min(520px, 80vw);
+      height: 180px;
+      margin-top: 20px;
+      border: 1px solid rgba(83, 255, 120, 0.35);
+      background:
+        radial-gradient(circle at 50% 120%, rgba(0, 245, 255, 0.12), rgba(0, 0, 0, 0.95) 50%),
+        linear-gradient(180deg, rgba(255, 28, 213, 0.06), rgba(0, 0, 0, 0.9));
+      overflow: hidden;
+      position: relative;
+      transform-style: preserve-3d;
+      perspective: 800px;
+      box-shadow: 0 0 20px rgba(83, 255, 120, 0.22), inset 0 0 20px rgba(0, 245, 255, 0.08);
+    }
+
+    .trail-pillar {
+      position: absolute;
+      bottom: 0;
+      width: 6px;
+      border-radius: 3px 3px 0 0;
+      background: linear-gradient(180deg, rgba(0, 245, 255, 0.95), rgba(139, 255, 0, 0.75));
+      box-shadow: 0 0 10px rgba(0, 245, 255, 0.7), 0 0 18px rgba(139, 255, 0, 0.35);
+      transform-origin: bottom center;
+      opacity: 0.95;
+    }
+
+    @keyframes screenWarpIn {
+      0% {
+        transform: translate3d(0, 0, -260px) scale(0.84);
+        opacity: 0;
+      }
+
+      100% {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes slideNotif {
+      0% {
+        transform: translate3d(0, -60px, -200px) scale(0.7) rotate(-7deg);
+        opacity: 0;
+      }
+
+      15% {
+        transform: translate3d(0, 0, 20px) scale(1.02) rotate(-2deg);
+        opacity: 1;
+      }
+
+      75% {
+        transform: translate3d(0, 0, 20px) scale(1.02) rotate(-2deg);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translate3d(80px, -120px, 140px) scale(1.1) rotate(6deg);
+        opacity: 0;
+      }
+    }
+
+    /* =================== RESPONSIVE =================== */
+    @media (max-width: 900px) {
+      #gameover {
+        flex-direction: column;
+        gap: 40px;
+        padding: 40px;
+        align-items: center;
+      }
+
+      .go-left,
+      .go-right {
+        align-items: center;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ============ GLITCH OVERLAY ============ -->
+  <div class="glitch-overlay" id="glitchOverlay"></div>
+
+  <!-- ============ SCREEN 1 — LANDING ============ -->
+  <div class="screen active" id="landing">
+    <div class="landing-label">STARE DOWN</div>
+    <h1 class="landing-headline">YOUR ATTENTION SPAN<br>IS 8 SECONDS.</h1>
+    <p class="landing-sub">"A goldfish manages 9. Think you're different?"</p>
+    <div class="landing-actions">
+      <button class="btn-brutal" id="btnStart">Start Game</button>
+      <button class="btn-brutal btn-ghost" id="btnCalibLanding" style="display:none;">Recalibrate</button>
+    </div>
+    <div class="camera-error" id="cameraError"></div>
+    <div class="camera-notice" id="cameraNotice">CAMERA ACCESS REQUIRED</div>
+  </div>
+
+  <div class="name-modal" id="nameModal">
+    <div class="name-modal-card">
+      <div class="name-modal-title">Enter Player Name</div>
+      <div class="name-input-wrap">
+        <label class="name-input-label" for="playerName">NAME</label>
+        <input type="text" class="name-input" id="playerName" placeholder="ENTER NAME HERE" maxlength="16" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="name-modal-actions">
+        <button class="btn-brutal btn-ghost" id="btnNameCancel">Cancel</button>
+        <button class="btn-brutal btn-red" id="btnNameContinue">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 2 — CALIBRATION ============ -->
+  <div class="screen" id="calibration">
+    <div class="calib-instruction" id="calibInstruction">CLICK EACH DOT. LOOK AT IT WHILE YOU CLICK.</div>
+    <div class="calib-grid" id="calibGrid"></div>
+    <div class="calib-complete" id="calibComplete">
+      <span>CALIBRATION COMPLETE</span>
+      <span class="calib-ready-note">PRESS START WHEN YOU'RE READY</span>
+      <button class="btn-brutal btn-red" id="btnCalibStart">Start Game</button>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 3 — GAME ============ -->
+  <div class="screen" id="game">
+    <div class="game-label">DON'T LOOK AWAY</div>
+    <div class="game-timer" id="gameTimer">00.0</div>
+    <div class="focus-dot pulsing" id="focusDot"></div>
+    <div class="distraction-layer" id="distractionLayer"></div>
+  </div>
+
+  <!-- ============ SCREEN 4 — GAME OVER ============ -->
+  <div class="screen" id="gameover">
+    <div class="go-left">
+      <div class="go-label">YOU LASTED</div>
+      <div class="go-time" id="goTime">0.0</div>
+      <div class="go-unit">SECONDS</div>
+      <div class="go-tier-badge" id="goTier"></div>
+    </div>
+    <div class="go-right">
+      <div class="go-stat" id="goAvg">AVERAGE PLAYER TODAY: <strong>—</strong></div>
+      <div class="go-stat" id="goRank">YOU BEAT <strong>—</strong> OF PLAYERS</div>
+      <div class="go-separator"></div>
+      <div class="go-share">staredown.vercel.app</div>
+      <div class="go-lighttrails" id="goLightTrails"></div>
+      <div class="go-buttons">
+        <button class="btn-brutal" id="btnRetry">Play Again</button>
+        <button class="btn-brutal btn-red" id="btnLeaderboard">View Leaderboard</button>
+      </div>
+      <button class="btn-brutal btn-ghost" id="btnCalibGameover">Recalibrate</button>
+      <button class="btn-brutal btn-ghost" id="btnNewPlayer">Switch Player</button>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 5 — LEADERBOARD ============ -->
+  <div class="screen" id="leaderboard">
+    <div class="lb-title">TODAY'S LEADERBOARD</div>
+    <table class="lb-table" id="lbTable">
+      <thead>
+        <tr>
+          <th>RANK</th>
+          <th>PLAYER</th>
+          <th>TIME</th>
+          <th>TIER</th>
+          <th>TIMESTAMP</th>
+        </tr>
+      </thead>
+      <tbody id="lbBody"></tbody>
+    </table>
+    <div class="lb-loading" id="lbLoading" style="display:none;">LOADING SCORES...</div>
+    <div class="lb-empty" id="lbEmpty" style="display:none;">NO SCORES YET TODAY.</div>
+    <button class="btn-brutal lb-back" id="btnBack">Back</button>
+  </div>
+
+  <!-- ============ SCRIPTS ============ -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/webgazer@3.5.3/dist/webgazer.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ========== SUPABASE CONFIG ==========
+      const SUPABASE_URL = 'https://yphxzqrnqcczrlfxtbqe.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_NrqoZrayY4XDmPyXB4gUfw_918nOhj-';
+
+      let supabase = null;
+      let supabaseAvailable = false;
+
+      function initSupabase() {
+        try {
+          if (SUPABASE_URL !== 'YOUR_SUPABASE_URL' &&
+            SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' &&
+            typeof window.supabase !== 'undefined' &&
+            typeof window.supabase.createClient === 'function') {
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            supabaseAvailable = true;
+            console.log('[StareDown] Supabase connected');
+          } else if (SUPABASE_URL === 'YOUR_SUPABASE_URL') {
+            console.warn('[StareDown] Supabase not configured — leaderboard disabled');
+          } else {
+            console.warn('[StareDown] Supabase SDK not loaded — leaderboard disabled');
+          }
+        } catch (e) {
+          console.warn('[StareDown] Supabase init failed:', e);
+          supabaseAvailable = false;
+        }
+      }
+
+      initSupabase();
+
+      // ========== STATE ==========
+      let gameActive = false;
+      let gameStartTime = 0;
+      let gameElapsed = 0;
+      let timerRAF = null;
+      let gazeOutsideStart = null;
+      let nullGazeStart = null;
+      let distractionInterval = null;
+      let webgazerReady = false;
+      let lastCalibrationTime = 0;
+      let isEndingGame = false;  // re-entry guard for endGame()
+      let bodyDistractions = [];  // track provocation elements appended to body
+      let webgazerUIObserver = null;  // MutationObserver for WebGazer UI suppression
+      let leaderboardReturnScreen = 'landing';
+
+      const CALIB_STALE_MS = 5 * 60 * 1000;  // suggest recalibration after 5 minutes
+      const WEBGAZER_INIT_TIMEOUT_MS = 45000;  // first-run model load can be slow after permission grant
+
+      // ========== GAZE SMOOTHING ==========
+      const SMOOTHING_ALPHA = 0.6;
+      let smoothX = null;
+      let smoothY = null;
+
+      // ========== TRACKING CONFIG ==========
+      const FOCUS_ZONE_RADIUS = 200;
+      const OUTSIDE_ZONE_TIMEOUT = 500;
+      const NULL_GAZE_TIMEOUT = 1200;
+      const GAZE_GRACE_PERIOD = 0;
+
+      // ========== CACHED DOT POSITION ==========
+      // Avoids calling getBoundingClientRect() on every gaze frame
+      let cachedDotCX = 0;
+      let cachedDotCY = 0;
+      let dotRectDirty = true;
+
+      // ========== PLAYER NAME ==========
+      let playerName = '';
+
+      // ========== ELEMENTS ==========
+      const $landing = document.getElementById('landing');
+      const $calibration = document.getElementById('calibration');
+      const $game = document.getElementById('game');
+      const $gameover = document.getElementById('gameover');
+      const $leaderboard = document.getElementById('leaderboard');
+      const $btnStart = document.getElementById('btnStart');
+      const $nameModal = document.getElementById('nameModal');
+      const $btnNameCancel = document.getElementById('btnNameCancel');
+      const $btnNameContinue = document.getElementById('btnNameContinue');
+      const $btnCalibLanding = document.getElementById('btnCalibLanding');
+      const $btnCalibGameover = document.getElementById('btnCalibGameover');
+      const $cameraError = document.getElementById('cameraError');
+      const $cameraNotice = document.getElementById('cameraNotice');
+      const $calibGrid = document.getElementById('calibGrid');
+      const $calibInstruction = document.getElementById('calibInstruction');
+      const $calibComplete = document.getElementById('calibComplete');
+      const $gameTimer = document.getElementById('gameTimer');
+      const $focusDot = document.getElementById('focusDot');
+      const $distractionLayer = document.getElementById('distractionLayer');
+      const $goTime = document.getElementById('goTime');
+      const $goTier = document.getElementById('goTier');
+      const $goAvg = document.getElementById('goAvg');
+      const $goRank = document.getElementById('goRank');
+      const $btnRetry = document.getElementById('btnRetry');
+      const $btnLeaderboard = document.getElementById('btnLeaderboard');
+      const $btnBack = document.getElementById('btnBack');
+      const $btnCalibStart = document.getElementById('btnCalibStart');
+      const $btnNewPlayer = document.getElementById('btnNewPlayer');
+      const $goLightTrails = document.getElementById('goLightTrails');
+      const $lbBody = document.getElementById('lbBody');
+      const $lbEmpty = document.getElementById('lbEmpty');
+      const $lbLoading = document.getElementById('lbLoading');
+      const $glitchOverlay = document.getElementById('glitchOverlay');
+      const $playerNameInput = document.getElementById('playerName');
+      let gazeTrailPoints = [];
+      let lastTrailSampleTs = 0;
+
+      // ========== PLAYER NAME PERSISTENCE ==========
+      (function initPlayerName() {
+        var saved = '';
+        try { saved = localStorage.getItem('staredown_name') || ''; } catch(e) {}
+        if (saved) {
+          $playerNameInput.value = saved;
+          playerName = saved;
+        }
+        $playerNameInput.addEventListener('input', function() {
+          playerName = $playerNameInput.value.trim().toUpperCase().slice(0, 16);
+          try { localStorage.setItem('staredown_name', playerName); } catch(e) {}
+        });
+        // Also sync on blur for final value
+        $playerNameInput.addEventListener('blur', function() {
+          playerName = $playerNameInput.value.trim().toUpperCase().slice(0, 16);
+          $playerNameInput.value = playerName;
+          try { localStorage.setItem('staredown_name', playerName); } catch(e) {}
+        });
+      })();
+
+      // ========== UTILITY: DEBOUNCE BUTTON CLICKS ==========
+      function debounceButton(btn, handler, cooldownMs) {
+        cooldownMs = cooldownMs || 600;
+        let lastClick = 0;
+        btn.addEventListener('click', function (e) {
+          const now = Date.now();
+          if (now - lastClick < cooldownMs) return;
+          lastClick = now;
+          handler.call(this, e);
+        });
+      }
+
+      // ========== UTILITY: PROMISE WITH TIMEOUT ==========
+      function withTimeout(promise, ms, label) {
+        return new Promise(function (resolve, reject) {
+          const timer = setTimeout(function () {
+            reject(new Error((label || 'Operation') + ' timed out after ' + ms + 'ms'));
+          }, ms);
+          promise.then(function (val) {
+            clearTimeout(timer);
+            resolve(val);
+          }).catch(function (err) {
+            clearTimeout(timer);
+            reject(err);
+          });
+        });
+      }
+
+      // ========== UTILITY: NETWORK CHECK ==========
+      function isOnline() {
+        return typeof navigator.onLine === 'undefined' || navigator.onLine;
+      }
+
+      // ========== SCREEN MANAGEMENT ==========
+      function showScreen(id) {
+        [$landing, $calibration, $game, $gameover, $leaderboard].forEach(function (s) {
+          s.classList.remove('active');
+        });
+        var activeScreen = document.getElementById(id);
+        activeScreen.classList.add('active');
+        if (id === 'game') {
+          document.body.classList.add('game-active');
+        } else {
+          document.body.classList.remove('game-active');
+        }
+      }
+
+      // ========== TIER LOGIC ==========
+      function getTier(seconds) {
+        if (seconds <= 3) return { label: 'GOLDFISH', color: '#FF2D00' };
+        if (seconds <= 8) return { label: 'AVERAGE HUMAN', color: '#FF8800' };
+        if (seconds <= 15) return { label: 'CHRONICALLY ONLINE', color: '#FFCC00' };
+        if (seconds <= 30) return { label: 'MAIN CHARACTER', color: '#00FF88' };
+        if (seconds <= 60) return { label: 'DELUSIONAL', color: '#00CCFF' };
+        return { label: 'MONK MODE', color: '#FFFFFF' };
+      }
+
+      // ========== CALIBRATION STATE HELPERS ==========
+      function isCalibrated() {
+        return lastCalibrationTime > 0;
+      }
+
+      function isCalibrationStale() {
+        return (Date.now() - lastCalibrationTime) > CALIB_STALE_MS;
+      }
+
+      // ========== DOT POSITION CACHING ==========
+      function updateDotRect() {
+        var dotRect = $focusDot.getBoundingClientRect();
+        cachedDotCX = dotRect.left + dotRect.width / 2;
+        cachedDotCY = dotRect.top + dotRect.height / 2;
+        dotRectDirty = false;
+      }
+
+      // Update cache on resize (with debounce)
+      let resizeTimer = null;
+      window.addEventListener('resize', function () {
+        dotRectDirty = true;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (gameActive) updateDotRect();
+        }, 100);
+      });
+
+      // ========== VISIBILITY API — END GAME WHEN TAB HIDDEN ==========
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && gameActive) {
+          console.log('[StareDown] Tab hidden — ending game');
+          endGame();
+        }
+      });
+
+      // ========== LANDING — START BUTTON ==========
+      function openNameModal() {
+        $nameModal.classList.add('visible');
+        setTimeout(function () {
+          $playerNameInput.focus();
+          $playerNameInput.select();
+        }, 0);
+      }
+
+      function closeNameModal() {
+        $nameModal.classList.remove('visible');
+      }
+
+      async function beginGameFlowFromLanding() {
+        $btnStart.textContent = 'Initializing...';
+        $btnStart.disabled = true;
+        $btnNameContinue.disabled = true;
+        $cameraError.style.display = 'none';
+
+        try {
+          await initWebGazer();
+          $cameraNotice.style.display = 'none';
+
+          if (!isCalibrated()) {
+            // First time — must calibrate
+            showScreen('calibration');
+            buildCalibration();
+          } else {
+            // Already calibrated — go straight to game
+            try { webgazer.resume(); } catch (e) { }
+            hideWebGazerUI();
+            startGame();
+          }
+        } catch (e) {
+          console.error('WebGazer init error:', e);
+          $cameraNotice.style.display = 'none';
+          $cameraError.style.display = 'block';
+
+          var errName = e.name || '';
+          var errMsg = (e.message || '').toLowerCase();
+
+          if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' ||
+            errMsg.includes('permission') || errMsg.includes('denied')) {
+            $cameraError.textContent = 'CAMERA ACCESS DENIED. ALLOW CAMERA IN YOUR BROWSER AND REFRESH.';
+          } else if (errName === 'NotReadableError' || errMsg.includes('in use')) {
+            $cameraError.textContent = 'CAMERA IN USE. CLOSE OTHER APPS AND TRY AGAIN.';
+          } else if (errName === 'NotFoundError' || errMsg.includes('not found')) {
+            $cameraError.textContent = 'NO CAMERA FOUND. CONNECT ONE AND REFRESH.';
+          } else if (errMsg.includes('timed out')) {
+            $cameraError.textContent = 'EYE TRACKER TOOK TOO LONG. TRY REFRESHING.';
+          } else {
+            $cameraError.textContent = 'EYE TRACKER FAILED. TRY REFRESHING.';
+          }
+
+          $btnStart.textContent = 'Start Game';
+          $btnStart.disabled = false;
+          $btnNameContinue.disabled = false;
+          openNameModal();
+        }
+      }
+
+      debounceButton($btnStart, function () {
+        openNameModal();
+      });
+
+      debounceButton($btnNameContinue, function () {
+        playerName = $playerNameInput.value.trim().toUpperCase().slice(0, 16);
+        $playerNameInput.value = playerName;
+        try { localStorage.setItem('staredown_name', playerName); } catch (e) { }
+        closeNameModal();
+        beginGameFlowFromLanding();
+      });
+
+      debounceButton($btnNameCancel, function () {
+        closeNameModal();
+      });
+
+      $playerNameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          $btnNameContinue.click();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          $btnNameCancel.click();
+        }
+      });
+
+      // ========== CALIBRATE BUTTONS ==========
+      debounceButton($btnCalibLanding, function () {
+        if (!webgazerReady) return;
+        try { webgazer.resume(); } catch (e) { }
+        hideWebGazerUI();
+        showScreen('calibration');
+        buildCalibration();
+      });
+
+      debounceButton($btnCalibGameover, function () {
+        try { webgazer.resume(); } catch (e) { }
+        hideWebGazerUI();
+        showScreen('calibration');
+        buildCalibration();
+      });
+
+      // ========== WEBGAZER INIT ==========
+      async function initWebGazer() {
+        if (webgazerReady) return;
+
+        var safeCall = function (fn, label) {
+          try { fn(); } catch (e) { console.warn(label + ' unavailable:', e); }
+        };
+        safeCall(function () { webgazer.setRegression('ridge'); }, 'setRegression');
+        safeCall(function () { webgazer.showVideoPreview(false); }, 'showVideoPreview');
+        safeCall(function () { webgazer.showPredictionPoints(false); }, 'showPredictionPoints');
+        safeCall(function () { webgazer.showFaceOverlay(false); }, 'showFaceOverlay');
+        safeCall(function () { webgazer.showFaceFeedbackBox(false); }, 'showFaceFeedbackBox');
+        safeCall(function () { webgazer.saveDataAcrossSessions(false); }, 'saveDataAcrossSessions');
+
+        console.log('[StareDown] WebGazer begin()...');
+        // First run can be slow while models warm up; retry once before failing.
+        try {
+          await withTimeout(webgazer.begin(), WEBGAZER_INIT_TIMEOUT_MS, 'WebGazer.begin()');
+        } catch (err) {
+          console.warn('[StareDown] WebGazer begin() retrying once:', err);
+          await withTimeout(webgazer.begin(), WEBGAZER_INIT_TIMEOUT_MS, 'WebGazer.begin() retry');
+        }
+        console.log('[StareDown] WebGazer ready');
+        webgazerReady = true;
+
+        hideWebGazerUI();
+        startWebGazerUIObserver();
+      }
+
+      // ========== WEBGAZER UI SUPPRESSION ==========
+      // Use MutationObserver to catch and hide WebGazer UI elements
+      // if they reappear, instead of multiple fragile setTimeouts.
+      function startWebGazerUIObserver() {
+        if (webgazerUIObserver) return;
+        var targetIds = new Set([
+          'webgazerVideoContainer', 'webgazerVideoFeed',
+          'webgazerFaceOverlay', 'webgazerFaceFeedbackBox', 'webgazerGazeDot'
+        ]);
+
+        webgazerUIObserver = new MutationObserver(function (mutations) {
+          for (var i = 0; i < mutations.length; i++) {
+            var added = mutations[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              var node = added[j];
+              if (node.nodeType === 1 && node.id && targetIds.has(node.id)) {
+                node.style.display = 'none';
+                node.style.position = 'fixed';
+                node.style.left = '-9999px';
+                node.style.top = '-9999px';
+              }
+            }
+          }
+        });
+        webgazerUIObserver.observe(document.body, { childList: true, subtree: true });
+      }
+
+      function hideWebGazerUI() {
+        var ids = ['webgazerVideoContainer', 'webgazerVideoFeed', 'webgazerFaceOverlay', 'webgazerFaceFeedbackBox', 'webgazerGazeDot'];
+        ids.forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) {
+            el.style.display = 'none';
+            el.style.position = 'fixed';
+            el.style.left = '-9999px';
+            el.style.top = '-9999px';
+          }
+        });
+      }
+
+      // ========== CALIBRATION ==========
+      const CALIB_POSITIONS = [
+        [50, 50],  // centre first
+        [15, 15],  // top-left
+        [85, 15],  // top-right
+        [85, 85],  // bottom-right
+        [15, 85],  // bottom-left
+        [50, 15],  // top-centre
+        [50, 85],  // bottom-centre
+        [15, 50],  // mid-left
+        [85, 50],  // mid-right
+      ];
+      const CALIB_DWELL_MS = 800;
+      const CALIB_SAMPLES_PER_POS = 4;
+
+      function buildCalibration() {
+        $calibGrid.innerHTML = '';
+        $calibComplete.classList.remove('visible');
+        $calibInstruction.style.display = 'block';
+        $calibInstruction.textContent = 'FOLLOW THE DOT WITH YOUR EYES.';
+
+        // Create moving target
+        var target = document.createElement('div');
+        target.className = 'calib-target';
+        target.innerHTML = '<div class="calib-ring"></div><div class="calib-cross-h"></div><div class="calib-cross-v"></div>';
+        $calibGrid.appendChild(target);
+
+        // Progress pips
+        var progressBar = document.createElement('div');
+        progressBar.className = 'calib-progress';
+        CALIB_POSITIONS.forEach(function () {
+          var pip = document.createElement('div');
+          pip.className = 'calib-pip';
+          progressBar.appendChild(pip);
+        });
+        $calibGrid.appendChild(progressBar);
+
+        // Start at first position immediately (no transition)
+        var startPos = CALIB_POSITIONS[0];
+        target.style.transition = 'none';
+        target.style.left = 'calc(' + startPos[0] + '% - 28px)';
+        target.style.top = 'calc(' + startPos[1] + '% - 28px)';
+
+        // Begin moving through positions
+        var posIndex = 0;
+        var calibAborted = false;
+
+        function moveToNext() {
+          if (calibAborted) return;
+          if (posIndex >= CALIB_POSITIONS.length) {
+            onCalibrationComplete();
+            return;
+          }
+
+          var xPct = CALIB_POSITIONS[posIndex][0];
+          var yPct = CALIB_POSITIONS[posIndex][1];
+
+          // Re-enable transition for subsequent moves
+          if (posIndex > 0) {
+            target.style.transition = 'left 0.5s ease-in-out, top 0.5s ease-in-out';
+          }
+          target.style.left = 'calc(' + xPct + '% - 28px)';
+          target.style.top = 'calc(' + yPct + '% - 28px)';
+
+          // Update instruction
+          $calibInstruction.textContent = 'FOLLOW THE DOT. (' + (posIndex + 1) + '/' + CALIB_POSITIONS.length + ')';
+
+          // After the dot settles, record samples
+          var settleDelay = posIndex === 0 ? 100 : 550;
+          setTimeout(function () {
+            if (calibAborted) return;
+            // Record multiple data points at this position
+            var rect = target.getBoundingClientRect();
+            var cx = rect.left + rect.width / 2;
+            var cy = rect.top + rect.height / 2;
+            for (var i = 0; i < CALIB_SAMPLES_PER_POS; i++) {
+              (function (idx) {
+                setTimeout(function () {
+                  if (!calibAborted) {
+                    try { webgazer.recordScreenPosition(cx, cy, 'click'); } catch (err) { }
+                  }
+                }, idx * (CALIB_DWELL_MS / CALIB_SAMPLES_PER_POS));
+              })(i);
+            }
+
+            // Fill progress pip
+            var pips = progressBar.querySelectorAll('.calib-pip');
+            if (pips[posIndex]) pips[posIndex].classList.add('filled');
+
+            // Move to next after dwell
+            setTimeout(function () {
+              posIndex++;
+              moveToNext();
+            }, CALIB_DWELL_MS);
+          }, settleDelay);
+        }
+
+        moveToNext();
+      }
+
+      function onCalibrationComplete() {
+        lastCalibrationTime = Date.now();
+        $calibInstruction.style.display = 'none';
+        // Hide calibration tracker visuals once ready-to-start state is reached.
+        $calibGrid.innerHTML = '';
+        $calibComplete.classList.add('visible');
+      }
+
+      // ========== GAME ==========
+      function startGame() {
+        showScreen('game');
+        hideWebGazerUI();
+        gameActive = true;
+        isEndingGame = false;
+        gameElapsed = 0;
+        gazeOutsideStart = null;
+        nullGazeStart = null;
+        smoothX = null;
+        smoothY = null;
+        gazeTrailPoints = [];
+        lastTrailSampleTs = 0;
+        dotRectDirty = true;
+        $gameTimer.textContent = '00.0';
+        $focusDot.classList.add('pulsing');
+        $distractionLayer.innerHTML = '';
+        cleanupBodyDistractions();
+
+        gameStartTime = performance.now();
+
+        // Cache dot position after layout settles
+        requestAnimationFrame(function () {
+          updateDotRect();
+          tickTimer();
+          startGazeTracking();
+          scheduleDistractions();
+        });
+      }
+
+      function tickTimer() {
+        if (!gameActive) return;
+        gameElapsed = (performance.now() - gameStartTime) / 1000;
+        var s = gameElapsed;
+        var display = s < 100
+          ? s.toFixed(1).padStart(4, '0')
+          : s.toFixed(1);
+        $gameTimer.textContent = display;
+        timerRAF = requestAnimationFrame(tickTimer);
+      }
+
+      // ========== GAZE TRACKING ==========
+      function startGazeTracking() {
+        webgazer.setGazeListener(function (data, timestamp) {
+          if (!gameActive) return;
+
+          // --- Grace period: don't track gaze in first N ms ---
+          var elapsed = performance.now() - gameStartTime;
+          if (elapsed < GAZE_GRACE_PERIOD) return;
+
+          if (!data) {
+            // Null gaze — no face detected (could be brief tracking loss)
+            if (!nullGazeStart) {
+              nullGazeStart = performance.now();
+            } else if (performance.now() - nullGazeStart > NULL_GAZE_TIMEOUT) {
+              endGame();
+            }
+            return;
+          }
+          nullGazeStart = null;
+
+          // --- Apply exponential moving average smoothing ---
+          if (smoothX === null) {
+            smoothX = data.x;
+            smoothY = data.y;
+          } else {
+            smoothX = SMOOTHING_ALPHA * data.x + (1 - SMOOTHING_ALPHA) * smoothX;
+            smoothY = SMOOTHING_ALPHA * data.y + (1 - SMOOTHING_ALPHA) * smoothY;
+          }
+
+          if (timestamp - lastTrailSampleTs > 70) {
+            gazeTrailPoints.push({
+              x: Math.max(0, Math.min(1, smoothX / window.innerWidth)),
+              y: Math.max(0, Math.min(1, smoothY / window.innerHeight))
+            });
+            lastTrailSampleTs = timestamp;
+            if (gazeTrailPoints.length > 550) gazeTrailPoints.shift();
+          }
+
+          // Refresh cached dot position if invalidated (resize, etc.)
+          if (dotRectDirty) updateDotRect();
+
+          // Compute distance from focus dot centre using smoothed gaze + cached position
+          var dx = smoothX - cachedDotCX;
+          var dy = smoothY - cachedDotCY;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist > FOCUS_ZONE_RADIUS) {
+            // Outside focus zone
+            if (!gazeOutsideStart) {
+              gazeOutsideStart = performance.now();
+            } else if (performance.now() - gazeOutsideStart > OUTSIDE_ZONE_TIMEOUT) {
+              endGame();
+            }
+          } else {
+            gazeOutsideStart = null;
+          }
+        });
+      }
+
+      // ========== GAME OVER ==========
+      function endGame() {
+        // Re-entry guard: prevent double-fire from concurrent triggers
+        if (!gameActive || isEndingGame) return;
+        isEndingGame = true;
+        gameActive = false;
+
+        if (timerRAF) {
+          cancelAnimationFrame(timerRAF);
+          timerRAF = null;
+        }
+        if (distractionInterval) {
+          clearInterval(distractionInterval);
+          distractionInterval = null;
+        }
+
+        // Clean up ALL distraction elements (layer + body-level provocation)
+        $distractionLayer.innerHTML = '';
+        cleanupBodyDistractions();
+        $focusDot.classList.remove('pulsing');
+
+        try { webgazer.pause(); } catch (e) { }
+        try { webgazer.clearGazeListener(); } catch (e) { }
+
+        var seconds = parseFloat(gameElapsed.toFixed(1));
+        var tier = getTier(seconds);
+
+        // Screen 4
+        $goTime.textContent = seconds.toFixed(1);
+        $goTier.textContent = tier.label;
+        $goTier.style.borderColor = tier.color;
+        $goTier.style.color = tier.color;
+        renderLightTrailsDebrief();
+
+        showScreen('gameover');
+
+        // Show recalibrate suggestion if stale
+        if (isCalibrationStale()) {
+          $btnCalibGameover.textContent = 'Recalibrate (Recommended)';
+        } else {
+          $btnCalibGameover.textContent = 'Recalibrate';
+        }
+
+        // Save & compute stats (fire-and-forget, errors handled internally)
+        saveScore(seconds, tier.label);
+        computeStats(seconds);
+      }
+
+      // ========== CLEANUP BODY-LEVEL DISTRACTIONS ==========
+      function cleanupBodyDistractions() {
+        bodyDistractions.forEach(function (el) {
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        });
+        bodyDistractions = [];
+      }
+
+      function renderLightTrailsDebrief() {
+        if (!$goLightTrails) return;
+        $goLightTrails.innerHTML = '';
+        if (!gazeTrailPoints.length) return;
+
+        var width = $goLightTrails.clientWidth || 420;
+        var height = $goLightTrails.clientHeight || 180;
+        var stride = Math.max(1, Math.floor(gazeTrailPoints.length / 120));
+
+        for (var i = 0; i < gazeTrailPoints.length; i += stride) {
+          var p = gazeTrailPoints[i];
+          var pillar = document.createElement('div');
+          pillar.className = 'trail-pillar';
+
+          var px = Math.floor(p.x * (width - 8));
+          var pillarH = Math.max(10, Math.min(height - 10, Math.floor((1 - p.y) * (height - 8))));
+          var depth = Math.floor((i / gazeTrailPoints.length) * 80);
+
+          pillar.style.left = px + 'px';
+          pillar.style.height = pillarH + 'px';
+          pillar.style.opacity = (0.35 + (i / gazeTrailPoints.length) * 0.65).toFixed(2);
+          pillar.style.transform = 'translateZ(' + depth + 'px) rotateX(22deg)';
+          $goLightTrails.appendChild(pillar);
+        }
+      }
+
+      // ========== SUPABASE OPS ==========
+      async function saveScore(seconds, tierLabel) {
+        if (!supabaseAvailable || !supabase) return;
+        if (!isOnline()) {
+          console.warn('[StareDown] Offline — score not saved');
+          return;
+        }
+
+        var displayName = playerName || 'ANON';
+
+        // Retry with exponential backoff (max 3 attempts)
+        var maxRetries = 3;
+        for (var attempt = 0; attempt < maxRetries; attempt++) {
+          try {
+            var result = await supabase.from('scores').insert([{
+              seconds: seconds,
+              tier: tierLabel,
+              player_name: displayName
+            }]);
+            if (result.error) {
+              throw result.error;
+            }
+            console.log('[StareDown] Score saved:', displayName, seconds, tierLabel);
+            return;
+          } catch (e) {
+            console.warn('[StareDown] Score save attempt ' + (attempt + 1) + ' failed:', e);
+            if (attempt < maxRetries - 1) {
+              // Wait before retry: 500ms, 1500ms
+              await new Promise(function (r) { setTimeout(r, 500 * Math.pow(2, attempt)); });
+            }
+          }
+        }
+        console.error('[StareDown] Score save failed after ' + maxRetries + ' attempts');
+      }
+
+      async function computeStats(playerSeconds) {
+        if (!supabaseAvailable || !supabase || !isOnline()) {
+          $goAvg.innerHTML = 'AVERAGE PLAYER TODAY: <strong>—</strong>';
+          $goRank.innerHTML = 'YOU BEAT <strong>—</strong> OF PLAYERS';
+          return;
+        }
+        try {
+          var todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          var result = await supabase
+            .from('scores')
+            .select('seconds')
+            .gte('created_at', todayStart.toISOString())
+            .order('seconds', { ascending: true });
+
+          var data = result.data;
+          var error = result.error;
+
+          if (error || !data || data.length === 0) {
+            $goAvg.innerHTML = 'AVERAGE PLAYER TODAY: <strong>—</strong>';
+            $goRank.innerHTML = 'YOU BEAT <strong>—</strong> OF PLAYERS';
+            return;
+          }
+
+          var sum = 0;
+          var beaten = 0;
+          for (var i = 0; i < data.length; i++) {
+            sum += data[i].seconds;
+            if (data[i].seconds < playerSeconds) beaten++;
+          }
+          var avg = (sum / data.length).toFixed(1);
+          var pct = Math.round((beaten / data.length) * 100);
+
+          $goAvg.innerHTML = 'AVERAGE PLAYER TODAY: <strong>' + avg + 's</strong>';
+          $goRank.innerHTML = 'YOU BEAT <strong>' + pct + '%</strong> OF PLAYERS';
+        } catch (e) {
+          console.warn('[StareDown] Stats fetch failed:', e);
+          $goAvg.innerHTML = 'AVERAGE PLAYER TODAY: <strong>—</strong>';
+          $goRank.innerHTML = 'YOU BEAT <strong>—</strong> OF PLAYERS';
+        }
+      }
+
+      async function loadLeaderboard() {
+        $lbBody.innerHTML = '';
+        $lbEmpty.style.display = 'none';
+        $lbLoading.style.display = 'none';
+
+        if (!supabaseAvailable || !supabase) {
+          $lbEmpty.textContent = 'LEADERBOARD UNAVAILABLE — SUPABASE NOT CONFIGURED.';
+          $lbEmpty.style.display = 'block';
+          return;
+        }
+
+        if (!isOnline()) {
+          $lbEmpty.textContent = 'NO INTERNET CONNECTION.';
+          $lbEmpty.style.display = 'block';
+          return;
+        }
+
+        // Show loading state
+        $lbLoading.style.display = 'block';
+
+        try {
+          var todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          var result = await supabase
+            .from('scores')
+            .select('*')
+            .gte('created_at', todayStart.toISOString())
+            .order('seconds', { ascending: false })
+            .limit(10);
+
+          $lbLoading.style.display = 'none';
+          var data = result.data;
+          var error = result.error;
+
+          if (error || !data || data.length === 0) {
+            $lbEmpty.style.display = 'block';
+            $lbEmpty.textContent = 'NO SCORES YET TODAY.';
+            return;
+          }
+
+          data.forEach(function (row, i) {
+            var tr = document.createElement('tr');
+            if (i === 0) tr.classList.add('first-place');
+            var tier = getTier(row.seconds);
+            var time = new Date(row.created_at);
+            var timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            var name = row.player_name || 'ANON';
+            tr.innerHTML =
+              '<td>#' + (i + 1) + '</td>' +
+              '<td>' + name + '</td>' +
+              '<td>' + row.seconds.toFixed(1) + 's</td>' +
+              '<td style="color:' + tier.color + '">' + tier.label + '</td>' +
+              '<td>' + timeStr + '</td>';
+            $lbBody.appendChild(tr);
+          });
+        } catch (e) {
+          $lbLoading.style.display = 'none';
+          $lbEmpty.textContent = 'FAILED TO LOAD SCORES.';
+          $lbEmpty.style.display = 'block';
+          console.warn('[StareDown] Leaderboard load failed:', e);
+        }
+      }
+
+      // ========== RETRY ==========
+      debounceButton($btnRetry, function () {
+        try { webgazer.resume(); } catch (e) { }
+        hideWebGazerUI();
+        startGame();
+      });
+
+      // ========== LEADERBOARD NAV ==========
+      debounceButton($btnLeaderboard, function () {
+        leaderboardReturnScreen = 'gameover';
+        $btnBack.textContent = 'Back to Results';
+        showScreen('leaderboard');
+        loadLeaderboard();
+      });
+
+      // ========== GO HOME (reusable) ==========
+      function goHome() {
+        showScreen('landing');
+        $btnStart.textContent = 'Start Game';
+        $btnStart.disabled = false;
+        $btnNameContinue.disabled = false;
+        closeNameModal();
+        leaderboardReturnScreen = 'landing';
+        $btnBack.textContent = 'Back';
+        // Clear name for new player
+        $playerNameInput.value = '';
+        playerName = '';
+        try { localStorage.removeItem('staredown_name'); } catch(e) {}
+        $btnStart.focus();
+        // Show recalibrate button if already calibrated
+        if (isCalibrated()) {
+          $btnCalibLanding.style.display = '';
+          if (isCalibrationStale()) {
+            $btnCalibLanding.textContent = 'Recalibrate (Recommended)';
+          } else {
+            $btnCalibLanding.textContent = 'Recalibrate';
+          }
+        }
+      }
+
+      debounceButton($btnBack, function () {
+        if (leaderboardReturnScreen === 'gameover') {
+          showScreen('gameover');
+          return;
+        }
+        goHome();
+      });
+
+      // ========== NEW PLAYER (game over → home) ==========
+      debounceButton($btnNewPlayer, goHome);
+
+      // ========== START GAME AFTER CALIBRATION ==========
+      debounceButton($btnCalibStart, function () {
+        $calibComplete.classList.remove('visible');
+        startGame();
+      });
+
+      // ========== DISTRACTION SYSTEM ==========
+      const NOTIF_TEXTS = [
+        { icon: '#E1306C', text: 'Instagram: 47 people liked your photo' },
+        { icon: '#25D366', text: 'WhatsApp: Mum: are you coming home for—' },
+        { icon: '#FF0000', text: 'YouTube: your video is blowing up 🔥' },
+        { icon: '#1DA1F2', text: 'Twitter: @elonmusk mentioned you in a—' },
+        { icon: '#5865F2', text: 'Discord: 12 new messages in #general' },
+        { icon: '#FF4500', text: 'Reddit: your post just hit 1k upvotes' },
+        { icon: '#0A66C2', text: 'LinkedIn: a recruiter viewed your profile' },
+        { icon: '#FE2C55', text: 'TikTok: your duet is trending 📈' },
+      ];
+
+      const MEME_TEXTS = [
+        { top: 'WHEN YOU\'VE BEEN', bottom: 'STARING FOR 3 SECONDS' },
+        { top: 'NOBODY:', bottom: 'YOUR BRAIN:\nCHECK. THE. PHONE.' },
+        { top: 'ME: I HAVE GREAT FOCUS', bottom: 'ALSO ME: *LOOKS AWAY*' },
+        { top: 'POV:', bottom: 'YOU\'RE ABOUT TO LOSE' },
+        { top: 'BRAIN:', bottom: 'YOU SHOULD CHECK INSTAGRAM' },
+      ];
+
+      const PROVOCATION_TEXTS = [
+        'JUST CHECK YOUR PHONE REAL QUICK',
+        'YOU HAVE 3 UNREAD NOTIFICATIONS',
+        'WAS THAT A VIBRATION?',
+        'YOU\'RE MISSING SOMETHING RIGHT NOW',
+        'WHAT IF SOMEONE TEXTED YOU',
+        'YOUR PHONE JUST BUZZED',
+        'SOMEONE IS TYPING...',
+        'DID YOU LEAVE THE STOVE ON?',
+        'CHECK YOUR EMAIL',
+        'YOU GOT A NEW FOLLOWER',
+      ];
+
+      function getRandomPos() {
+        // Avoid centre 200px zone
+        var x, y;
+        var w = window.innerWidth;
+        var h = window.innerHeight;
+        var cx = w / 2;
+        var cy = h / 2;
+        var maxAttempts = 20;  // prevent infinite loop on tiny viewports
+        var attempts = 0;
+        do {
+          x = 40 + Math.random() * (w - 360);
+          y = 60 + Math.random() * (h - 280);
+          attempts++;
+        } while (attempts < maxAttempts && Math.abs(x + 150 - cx) < 120 && Math.abs(y + 100 - cy) < 120);
+        return { x: x, y: y };
+      }
+
+      function spawnDistraction() {
+        if (!gameActive) return;
+        var type = Math.floor(Math.random() * 5);
+        switch (type) {
+          case 0: spawnNotification(); break;
+          case 1: spawnMeme(); break;
+          case 2: spawnPopup(); break;
+          case 3: spawnProvocation(); break;
+          case 4: spawnShake(); break;
+        }
+      }
+
+      function spawnNotification() {
+        var notif = NOTIF_TEXTS[Math.floor(Math.random() * NOTIF_TEXTS.length)];
+        var el = document.createElement('div');
+        el.className = 'distraction-notif';
+        var pos = getRandomPos();
+        el.style.left = pos.x + 'px';
+        el.style.top = pos.y + 'px';
+        el.innerHTML =
+          '<div class="notif-icon" style="background:' + notif.icon + ';"></div>' +
+          '<div class="notif-text">' + notif.text + '</div>';
+        $distractionLayer.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 2000);
+      }
+
+      function spawnMeme() {
+        var meme = MEME_TEXTS[Math.floor(Math.random() * MEME_TEXTS.length)];
+        var el = document.createElement('div');
+        el.className = 'distraction-meme';
+        var pos = getRandomPos();
+        el.style.left = pos.x + 'px';
+        el.style.top = pos.y + 'px';
+        el.innerHTML =
+          '<div class="meme-text">' + meme.top + '</div>' +
+          '<div class="meme-text">' + meme.bottom + '</div>';
+        $distractionLayer.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 1500);
+      }
+
+      function spawnPopup() {
+        var el = document.createElement('div');
+        el.className = 'distraction-popup';
+        // Offset from centre
+        var cx = window.innerWidth / 2 - 160 + (Math.random() * 200 - 100);
+        var cy = window.innerHeight / 2 - 80 + (Math.random() * 160 - 80);
+        el.style.left = Math.max(20, cx) + 'px';
+        el.style.top = Math.max(20, cy) + 'px';
+        el.innerHTML =
+          '<div class="popup-title">⚠ CONGRATULATIONS ⚠</div>' +
+          '<div class="popup-body">YOU HAVE BEEN SELECTED</div>' +
+          '<div class="popup-buttons">' +
+          '<div class="popup-btn">Claim Reward</div>' +
+          '<div class="popup-btn">Dismiss</div>' +
+          '</div>';
+        $distractionLayer.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 2000);
+      }
+
+      function spawnProvocation() {
+        var text = PROVOCATION_TEXTS[Math.floor(Math.random() * PROVOCATION_TEXTS.length)];
+        var el = document.createElement('div');
+        el.className = 'distraction-text';
+        el.innerHTML = '<span>' + text + '</span>';
+        // Track body-level elements for cleanup on game end
+        document.body.appendChild(el);
+        bodyDistractions.push(el);
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+          // Remove from tracking array
+          var idx = bodyDistractions.indexOf(el);
+          if (idx > -1) bodyDistractions.splice(idx, 1);
+        }, 600);
+      }
+
+      function spawnShake() {
+        document.body.classList.add('shaking');
+        $glitchOverlay.style.display = 'block';
+        setTimeout(function () {
+          document.body.classList.remove('shaking');
+        }, 300);
+        setTimeout(function () {
+          $glitchOverlay.style.display = 'none';
+        }, 200);
+      }
+
+      function scheduleDistractions() {
+        var lastSpawn = 0;
+        distractionInterval = setInterval(function () {
+          if (!gameActive) {
+            clearInterval(distractionInterval);
+            distractionInterval = null;
+            return;
+          }
+          var t = gameElapsed;
+          var interval;
+
+          // Distractions from the start — no grace period
+          if (t < 3) interval = 3000;        // 0–3s: ease in, one every ~3s
+          else if (t < 8) interval = 2000;   // 3–8s: picking up
+          else if (t < 15) interval = 1500;  // 8–15s: steady pressure
+          else if (t < 25) interval = 1000;  // 15–25s: intense
+          else interval = 700;               // 25s+: relentless
+
+          var now = performance.now();
+          if (now - lastSpawn >= interval) {
+            spawnDistraction();
+            lastSpawn = now;
+            // After 10s, sometimes spawn two overlapping
+            if (t >= 10 && Math.random() > 0.5) {
+              setTimeout(spawnDistraction, 150 + Math.random() * 300);
+            }
+            // After 25s, sometimes spawn three
+            if (t >= 25 && Math.random() > 0.6) {
+              setTimeout(spawnDistraction, 400 + Math.random() * 300);
+            }
+          }
+        }, 200);
+      }
+
+    })();
+  </script>
+</body>
+
+</html>
